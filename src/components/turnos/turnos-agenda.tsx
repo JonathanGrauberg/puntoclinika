@@ -259,7 +259,11 @@ export function TurnosAgenda({
                     {etiqueta}
                   </span>
                 ) : null;
-                const sePuedeReservar = !hayHorarios || !!bloqueEn(diaIdx, hora, true);
+                const [hh, mm] = hora.split(":").map(Number);
+                const inicioSlot = new Date(dia);
+                inicioSlot.setHours(hh, mm, 0, 0);
+                const pasado = inicioSlot.getTime() < Date.now();
+                const sePuedeReservar = !pasado && (!hayHorarios || !!bloqueEn(diaIdx, hora, true));
                 return puedeGestionar && sePuedeReservar ? (
                   <button
                     key={hora}
@@ -271,7 +275,11 @@ export function TurnosAgenda({
                     {rotulo}
                   </button>
                 ) : (
-                  <div key={hora} style={{ height: SLOT_HEIGHT }} className={`border-b border-border ${color}`}>
+                  <div
+                    key={hora}
+                    style={{ height: SLOT_HEIGHT }}
+                    className={`border-b border-border ${color} ${pasado ? "opacity-40" : ""}`}
+                  >
                     {rotulo}
                   </div>
                 );
