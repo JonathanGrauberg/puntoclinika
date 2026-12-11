@@ -57,6 +57,7 @@ model Tenant {
   practicas             Practica[]
   consultorios          Consultorio[]
   horariosAtencion      HorarioAtencion[]
+  fichasPersonal        FichaPersonal[]
   turnos                Turno[]
   estudios              Estudio[]
   estudioArchivos       EstudioArchivo[]
@@ -92,6 +93,7 @@ model User {
 
   memberships         Membership[]
   profesional         Profesional?
+  fichasPersonal      FichaPersonal[]
   passwordResetTokens PasswordResetToken[]
   emailVerificacionTokens EmailVerificacionToken[]
 }
@@ -344,6 +346,7 @@ model Profesional {
   user               User?                  @relation(fields: [userId], references: [id])
   turnos             Turno[]
   horarios           HorarioAtencion[]
+  fichasPersonal     FichaPersonal[]
   estudiosInformados Estudio[]              @relation("EstudioInformadoPor")
   historia           HistoriaClinicaEntry[]
   hallazgosDentales  HallazgoDental[]
@@ -412,6 +415,42 @@ model HorarioAtencion {
   consultorio Consultorio? @relation(fields: [consultorioId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, profesionalId])
+}
+
+// Ficha de cada persona que trabaja en el centro (médicos, secretarias,
+// técnicos...), con datos personales y de pago. Puede o no tener usuario
+// (userId) y/o ser profesional de la agenda (profesionalId). Solo la ven
+// ADMIN y AUDITOR.
+model FichaPersonal {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  userId             String?
+  profesionalId      String?
+  nombre             String
+  apellido           String
+  dni                String?
+  cuil               String? // CUIL o CUIT, 11 dígitos
+  fechaNacimiento    DateTime? @db.Date
+  telefono           String?
+  email              String?
+  direccion          String?
+  localidad          String?
+  puesto             String? // "Secretaria de IGM", "Técnica radióloga"...
+  fechaIngreso       DateTime? @db.Date
+  tarifaHora         Decimal?  @db.Decimal(10, 2)
+  puedeCubrirTecnico Boolean   @default(false)
+  notas              String?
+  activo             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  profesional Profesional? @relation(fields: [profesionalId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, profesionalId])
+  @@index([tenantId])
 }
 
 enum EstadoTurno {

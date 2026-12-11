@@ -34,6 +34,8 @@ export interface Permisos {
   gestionarLaboratorio: boolean;
   /** Solo mirar los pedidos de laboratorio. */
   verLaboratorio: boolean;
+  /** Fichas del personal (datos personales y tarifa). Solo ADMIN edita; AUDITOR solo mira. */
+  verPersonal: boolean;
 }
 
 const SIN_PERMISOS: Permisos = {
@@ -51,6 +53,7 @@ const SIN_PERMISOS: Permisos = {
   verDocumentosPaciente: false,
   gestionarLaboratorio: false,
   verLaboratorio: false,
+  verPersonal: false,
 };
 
 const MATRIZ: Record<Rol, Permisos> = {
@@ -69,6 +72,7 @@ const MATRIZ: Record<Rol, Permisos> = {
     verDocumentosPaciente: true,
     gestionarLaboratorio: true,
     verLaboratorio: true,
+    verPersonal: true,
   },
   SECRETARIA: {
     gestionarPacientes: true,
@@ -85,6 +89,7 @@ const MATRIZ: Record<Rol, Permisos> = {
     verDocumentosPaciente: true,
     gestionarLaboratorio: true,
     verLaboratorio: true,
+    verPersonal: false,
   },
   MEDICO: {
     gestionarPacientes: true,
@@ -101,6 +106,7 @@ const MATRIZ: Record<Rol, Permisos> = {
     verDocumentosPaciente: true,
     gestionarLaboratorio: true,
     verLaboratorio: true,
+    verPersonal: false,
   },
   AUDITOR: {
     gestionarPacientes: false,
@@ -117,6 +123,7 @@ const MATRIZ: Record<Rol, Permisos> = {
     verDocumentosPaciente: true,
     gestionarLaboratorio: false,
     verLaboratorio: true,
+    verPersonal: true,
   },
 };
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Stethoscope, ClipboardList, UsersRound, DoorOpen } from "lucide-react";
+import { Stethoscope, ClipboardList, UsersRound, DoorOpen, IdCard } from "lucide-react";
 import { PageTitle } from "@/components/app-shell/page-title-context";
 import { requireSessionWithModules } from "@/lib/session";
 import { permisosDe } from "@/lib/permissions";
@@ -11,6 +11,12 @@ const items = [
     label: "Profesionales",
     desc: "Médicos y profesionales que atienden en el centro.",
     icon: Stethoscope,
+  },
+  {
+    href: "/configuracion/personal",
+    label: "Personal",
+    desc: "Ficha de cada persona: DNI, CUIL, contacto, puesto y tarifa por hora.",
+    icon: IdCard,
   },
   {
     href: "/configuracion/practicas",
