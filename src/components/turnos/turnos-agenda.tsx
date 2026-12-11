@@ -7,6 +7,9 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { TurnoModal, type PracticaOption, type ConsultorioOption, type TurnoExistente } from "./turno-modal";
 import type { PacienteOption } from "@/components/pacientes/paciente-picker";
 import { addDays, diaLabel, toISODate } from "@/lib/date-utils";
+import type { HorarioBloque } from "@/lib/actions/horarios";
+
+const aMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 const START_HOUR = 8;
 const END_HOUR = 20;
@@ -36,6 +39,7 @@ export function TurnosAgenda({
   pacientes,
   practicas,
   consultorios,
+  horarios,
   puedeGestionar,
 }: {
   weekStart: Date;
@@ -44,11 +48,18 @@ export function TurnosAgenda({
   pacientes: PacienteOption[];
   practicas: PracticaOption[];
   consultorios: ConsultorioOption[];
+  horarios: HorarioBloque[];
   puedeGestionar: boolean;
 }) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalSlot, setModalSlot] = useState<{ fecha: Date; hora: string } | null>(null);
+  const [modalSlot, setModalSlot] = useState<{
+    fecha: Date;
+    hora: string;
+    consultorioId?: string;
+    fuera?: boolean;
+  } | null>(null);
+  const [consultorioFiltro, setConsultorioFiltro] = useState("");
   const [modalTurno, setModalTurno] = useState<TurnoExistente | null>(null);
   // Fuerza remount del modal en cada apertura para que nunca arrastre el
   // paciente/práctica seleccionados en la apertura anterior.
@@ -60,9 +71,39 @@ export function TurnosAgenda({
     return `${String(Math.floor(totalMin / 60)).padStart(2, "0")}:${String(totalMin % 60).padStart(2, "0")}`;
   });
 
-  function openCreate(dia: Date, hora: string) {
+  // Si el médico no tiene horarios cargados, la agenda queda sin pintar.
+  const hayHorarios = horarios.length > 0;
+  const consultorioNombre = (id: string | null) => consultorios.find((c) => c.id === id)?.nombre ?? null;
+
+  function bloqueEn(diaIdx: number, hora: string) {
+    const m = aMin(hora);
+    return horarios.find(
+      (h) =>
+        h.diaSemana === diaIdx + 1 &&
+        aMin(h.desde) <= m &&
+        m < aMin(h.hasta) &&
+        (!consultorioFiltro || h.consultorioId === consultorioFiltro)
+    );
+  }
+
+  function ocupado(dia: Date, hora: string) {
+    const m = aMin(hora);
+    return turnosDelDia(dia).some((t) => {
+      const f = new Date(t.fechaHora);
+      const ini = f.getHours() * 60 + f.getMinutes();
+      return ini < m + SLOT_MIN && m < ini + t.duracionMin;
+    });
+  }
+
+  function openCreate(dia: Date, hora: string, diaIdx?: number) {
+    const bloque = diaIdx === undefined || !hayHorarios ? undefined : bloqueEn(diaIdx, hora);
     setModalTurno(null);
-    setModalSlot({ fecha: dia, hora });
+    setModalSlot({
+      fecha: dia,
+      hora,
+      consultorioId: bloque?.consultorioId ?? undefined,
+      fuera: hayHorarios && diaIdx !== undefined && !bloque,
+    });
     setModalKey((k) => k + 1);
     setModalOpen(true);
   }
@@ -130,6 +171,42 @@ export function TurnosAgenda({
         )}
       </div>
 
+      {hayHorarios ? (
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm bg-emerald-200 dark:bg-emerald-800" /> Atiende, libre
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm bg-amber-200 dark:bg-amber-700" /> Atiende, ocupado
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm bg-red-200 dark:bg-red-900" /> No atiende
+          </span>
+          {consultorios.length > 1 && (
+            <select
+              value={consultorioFiltro}
+              onChange={(e) => setConsultorioFiltro(e.target.value)}
+              aria-label="Filtrar por consultorio"
+              className="ml-auto h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+            >
+              <option value="">Todos los consultorios</option>
+              {consultorios.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      ) : (
+        <p className="mb-3 text-xs text-muted-foreground">
+          Este profesional no tiene horarios de atención cargados, por eso la agenda no se pinta.{" "}
+          <Link href={`/configuracion/profesionales/${profesionalId}/horarios`} className="font-semibold underline">
+            Cargar horarios
+          </Link>
+        </p>
+      )}
+
       <div className="overflow-x-auto rounded-md border border-border">
         <div className="grid min-w-[820px] grid-cols-[64px_repeat(6,1fr)]">
           <div className="border-b border-r border-border" />
@@ -152,21 +229,44 @@ export function TurnosAgenda({
             ))}
           </div>
 
-          {dias.map((dia) => (
+          {dias.map((dia, diaIdx) => (
             <div key={dia.toISOString()} className="relative border-r border-border last:border-r-0">
-              {slots.map((hora) =>
-                puedeGestionar ? (
+              {slots.map((hora) => {
+                const bloque = hayHorarios ? bloqueEn(diaIdx, hora) : undefined;
+                const color = !hayHorarios
+                  ? "hover:bg-muted/60"
+                  : !bloque
+                    ? "bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/70"
+                    : ocupado(dia, hora)
+                      ? "bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60"
+                      : "bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60";
+                // La etiqueta del consultorio va en la primera franja del bloque.
+                const m = aMin(hora);
+                const etiqueta =
+                  bloque && aMin(bloque.desde) >= m && aMin(bloque.desde) < m + SLOT_MIN
+                    ? consultorioNombre(bloque.consultorioId)
+                    : null;
+                const rotulo = etiqueta ? (
+                  <span className="pointer-events-none px-1.5 text-[10px] font-semibold text-emerald-900/70 dark:text-emerald-100/70">
+                    {etiqueta}
+                  </span>
+                ) : null;
+                return puedeGestionar ? (
                   <button
                     key={hora}
                     type="button"
                     style={{ height: SLOT_HEIGHT }}
-                    onClick={() => openCreate(dia, hora)}
-                    className="block w-full border-b border-border hover:bg-muted/60"
-                  />
+                    onClick={() => openCreate(dia, hora, diaIdx)}
+                    className={`flex w-full items-start border-b border-border text-left ${color}`}
+                  >
+                    {rotulo}
+                  </button>
                 ) : (
-                  <div key={hora} style={{ height: SLOT_HEIGHT }} className="border-b border-border" />
-                )
-              )}
+                  <div key={hora} style={{ height: SLOT_HEIGHT }} className={`border-b border-border ${color}`}>
+                    {rotulo}
+                  </div>
+                );
+              })}
 
               {turnosDelDia(dia).map((t) => {
                 const fecha = new Date(t.fechaHora);

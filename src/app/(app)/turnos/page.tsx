@@ -7,6 +7,7 @@ import { listarPracticas } from "@/lib/actions/practicas";
 import { listarPacientes } from "@/lib/actions/pacientes";
 import { listarConsultorios } from "@/lib/actions/consultorios";
 import { listarTurnosSemana } from "@/lib/actions/turnos";
+import { listarHorarios } from "@/lib/actions/horarios";
 import { ProfesionalSelector } from "@/components/turnos/profesional-selector";
 import { TurnosAgenda } from "@/components/turnos/turnos-agenda";
 import { getMonday, toISODate, inicioDiaArgentina, hoyArgentina } from "@/lib/date-utils";
@@ -74,10 +75,11 @@ export default async function TurnosPage({
   const weekStart = weekParam ? inicioDiaArgentina(weekParam) : getMonday(hoyArgentina());
   const weekStartISO = toISODate(weekStart);
 
-  const [turnos, pacientes, consultorios] = await Promise.all([
+  const [turnos, pacientes, consultorios, horarios] = await Promise.all([
     listarTurnosSemana(profesionalId, weekStartISO),
     listarPacientes(),
     listarConsultorios(true),
+    listarHorarios(profesionalId),
   ]);
 
   return (
@@ -112,6 +114,7 @@ export default async function TurnosPage({
           requiereAutorizacionOS: p.requiereAutorizacionOS,
         }))}
         consultorios={consultorios.map((c) => ({ id: c.id, nombre: c.nombre }))}
+        horarios={horarios}
         puedeGestionar={permisos.gestionarTurnos}
       />
     </>

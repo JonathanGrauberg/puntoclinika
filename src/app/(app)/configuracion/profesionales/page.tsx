@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/app-shell/page-title-context";
 import { requireSessionWithModules } from "@/lib/session";
@@ -46,8 +47,16 @@ export default async function ProfesionalesPage() {
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{p.matricula || "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{p.especialidad || "—"}</td>
-                <td className="px-4 py-3 text-right">
-                  <ActivoToggle id={p.id} activo={p.activo} toggleAction={toggleProfesionalActivo} />
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-3">
+                    <Link
+                      href={`/configuracion/profesionales/${p.id}/horarios`}
+                      className="flex h-9 items-center rounded-md border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted"
+                    >
+                      Horarios
+                    </Link>
+                    <ActivoToggle id={p.id} activo={p.activo} toggleAction={toggleProfesionalActivo} />
+                  </div>
                 </td>
               </tr>
             ))}

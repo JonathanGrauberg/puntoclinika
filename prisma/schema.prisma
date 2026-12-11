@@ -56,6 +56,7 @@ model Tenant {
   profesionales         Profesional[]
   practicas             Practica[]
   consultorios          Consultorio[]
+  horariosAtencion      HorarioAtencion[]
   turnos                Turno[]
   estudios              Estudio[]
   estudioArchivos       EstudioArchivo[]
@@ -342,6 +343,7 @@ model Profesional {
   tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user               User?                  @relation(fields: [userId], references: [id])
   turnos             Turno[]
+  horarios           HorarioAtencion[]
   estudiosInformados Estudio[]              @relation("EstudioInformadoPor")
   historia           HistoriaClinicaEntry[]
   hallazgosDentales  HallazgoDental[]
@@ -384,10 +386,31 @@ model Consultorio {
   piso     String?
   activo   Boolean @default(true)
 
-  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  turnos Turno[]
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  turnos   Turno[]
+  horarios HorarioAtencion[]
 
   @@index([tenantId])
+}
+
+// Cuándo atiende cada profesional: un bloque por día de la semana, con el
+// consultorio y (opcional) las prácticas que hace en ese bloque. La agenda de
+// la secretaria los usa para pintar los casilleros (verde/amarillo/rojo).
+model HorarioAtencion {
+  id            String  @id @default(cuid())
+  tenantId      String
+  profesionalId String
+  diaSemana     Int // 1 = lunes … 6 = sábado, 0 = domingo
+  desde         String // "HH:mm"
+  hasta         String // "HH:mm"
+  consultorioId String?
+  practicaIds   String[] @default([]) // vacío = todas
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  profesional Profesional  @relation(fields: [profesionalId], references: [id], onDelete: Cascade)
+  consultorio Consultorio? @relation(fields: [consultorioId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, profesionalId])
 }
 
 enum EstadoTurno {

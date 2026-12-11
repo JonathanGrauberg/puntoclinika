@@ -52,7 +52,7 @@ export function TurnoModal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  slot?: { fecha: Date; hora: string } | null;
+  slot?: { fecha: Date; hora: string; consultorioId?: string; fuera?: boolean } | null;
   turno?: TurnoExistente | null;
   profesionalId: string;
   pacientes: PacienteOption[];
@@ -108,6 +108,11 @@ export function TurnoModal({
             </Dialog.Close>
           </div>
 
+          {slot?.fuera && !turno && (
+            <p className="mb-3 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+              Ojo: a esa hora el profesional no atiende según sus horarios. Podés dar el turno igual (sobreturno).
+            </p>
+          )}
           <form action={handleSubmit} className="flex flex-col gap-4">
             <input type="hidden" name="profesionalId" value={profesionalId} />
 
@@ -167,7 +172,7 @@ export function TurnoModal({
                 <select
                   id="consultorioId"
                   name="consultorioId"
-                  defaultValue={turno?.consultorioId ?? ""}
+                  defaultValue={turno?.consultorioId ?? slot?.consultorioId ?? ""}
                   className={inputClass}
                 >
                   <option value="">Sin asignar</option>

@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-dental": "tsx prisma/seed-dental.ts",
+    "db:seed-roles": "tsx --env-file=.env prisma/seed-roles.ts",
     "dueno": "tsx --env-file=.env prisma/dueno.ts"
   },
   "prisma": {
