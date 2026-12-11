@@ -71,7 +71,19 @@ npm run db:seed
 ```
 
 Crea un tenant `demo` con los módulos base activados y un usuario
-`admin@demo.clinika` / `changeme123`.
+`admin@demo.clinika` (clave inicial `changeme123`).
+
+Cuentas demo del **Centro Demo** (centro médico), todas con la clave `Demo2026!`:
+
+| Rol | Email |
+|---|---|
+| Administrador | `admin@demo.clinika` |
+| Médico | `medico@demo.clinika` |
+| Secretaria | `secretaria@demo.clinika` |
+| Auditor | `auditor@demo.clinika` |
+
+`npm run db:seed-roles` crea o **resetea** (clave y rol) los tres últimos. La demo dental es
+`odonto@demo.clinika` (`npm run db:seed-dental`).
 
 Para entrar al **panel del dueño** (`/dueno`: cuentas, módulos, planes y precios) hay que
 marcar tu usuario como dueño, y solo se puede hacer desde acá (con acceso a la base):
