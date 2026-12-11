@@ -24,6 +24,8 @@ const usuarioSchema = z.object({
 
 export interface UsuarioFormState {
   error?: string;
+  /** El email ya tenía cuenta (de otro centro): se le dio acceso y su clave no cambió. */
+  existente?: boolean;
 }
 
 export async function crearUsuario(formData: FormData): Promise<UsuarioFormState | void> {
@@ -43,9 +45,11 @@ export async function crearUsuario(formData: FormData): Promise<UsuarioFormState
     return { error: "Falta el apellido del profesional." };
   }
 
+  let existente = false;
   try {
     await withTenantContext(session.tenantId, async (tx) => {
       let user = await tx.user.findUnique({ where: { email: data.email } });
+      existente = Boolean(user);
 
       if (user) {
         // Ya existe (puede trabajar en otro centro) — solo se le agrega
@@ -108,6 +112,7 @@ export async function crearUsuario(formData: FormData): Promise<UsuarioFormState
   }
 
   revalidatePath("/configuracion/usuarios");
+  return { existente };
 }
 
 export async function listarUsuarios() {

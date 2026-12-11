@@ -1,5 +1,7 @@
 "use server";
 
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import type { ModuloKey, TipoCentro } from "@prisma/client";
@@ -7,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "@/lib/tenant-context";
 import { audit } from "@/lib/audit";
 import { obtenerDueno, totalMensual, withDueno, type Dueno } from "@/lib/dueno";
+import { generarClave } from "@/lib/claves";
+import { VERTICALES } from "@/lib/verticales";
 
 const NO_ES_DUENO = { error: "No tenés permiso para hacer esto." };
 type Resultado = { error?: string };
@@ -366,4 +370,101 @@ export async function eliminarPlan(id: string): Promise<Resultado> {
   }
   revalidatePath("/dueno", "layout");
   return {};
+}
+
+// --- Crear un centro nuevo ----------------------------------------------------
+
+const centroSchema = z.object({
+  nombreCentro: z.string().trim().min(2, "Poné el nombre del centro").max(100),
+  tipo: z.enum(["MEDICO", "ODONTOLOGIA"]),
+  adminNombre: z.string().trim().min(2, "Falta el nombre de quien administra").max(100),
+  adminEmail: z.string().trim().toLowerCase().email("Ese email no parece válido"),
+  planId: z.string().optional(),
+  diasPrueba: z.number().int().min(0).max(365),
+});
+
+function slugDeCentro(texto: string) {
+  const base = texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 30);
+  return `${base || "centro"}-${crypto.randomBytes(2).toString("hex")}`;
+}
+
+export type CentroCreado =
+  | { error: string }
+  | { ok: true; tenantId: string; nombreCentro: string; adminNombre: string; email: string; clave: string };
+
+/**
+ * Crea un centro completo: la cuenta, quien lo administra (con una clave al azar que se muestra
+ * una sola vez), los módulos del plan y las prácticas iniciales del rubro.
+ */
+export async function crearCentro(input: z.input<typeof centroSchema>): Promise<CentroCreado> {
+  const dueno = await obtenerDueno();
+  if (!dueno) return NO_ES_DUENO as { error: string };
+  const parsed = centroSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  const d = parsed.data;
+
+  if (await prisma.user.findUnique({ where: { email: d.adminEmail }, select: { id: true } })) {
+    return { error: "Ya hay un usuario con ese email. Usá otro, o creá el centro con otro administrador y después sumás a esa persona desde Configuración." };
+  }
+  const plan = d.planId ? await prisma.plan.findUnique({ where: { id: d.planId } }) : null;
+  if (d.planId && (!plan || plan.tipo !== d.tipo)) return { error: "Ese plan no es para este tipo de centro." };
+
+  const vertical = VERTICALES[d.tipo];
+  const modulos = plan ? plan.modulos : vertical.modulos;
+  const clave = generarClave();
+  const passwordHash = await bcrypt.hash(clave, 10);
+  const ahora = new Date();
+
+  const tenantId = await prisma.$transaction(
+    async (tx) => {
+      const user = await tx.user.create({
+        data: { email: d.adminEmail, nombre: d.adminNombre, passwordHash, emailVerificadoEn: ahora },
+      });
+      const tenant = await tx.tenant.create({
+        data: {
+          slug: slugDeCentro(d.nombreCentro),
+          nombre: d.nombreCentro,
+          tipo: d.tipo,
+          planId: plan?.id ?? null,
+          trialHasta: d.diasPrueba > 0 ? new Date(ahora.getTime() + d.diasPrueba * 86_400_000) : null,
+        },
+      });
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
+      await tx.membership.create({ data: { userId: user.id, tenantId: tenant.id, rol: "ADMIN" } });
+      await tx.tenantModule.createMany({
+        data: modulos.map((modulo) => ({ tenantId: tenant.id, modulo, habilitado: true, activadoEn: ahora })),
+      });
+      if (vertical.practicasIniciales.length > 0) {
+        await tx.practica.createMany({
+          data: vertical.practicasIniciales.map((p) => ({
+            tenantId: tenant.id,
+            nombre: p.nombre,
+            duracionMin: p.duracionMin,
+            precioParticular: 0,
+          })),
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          tenantId: tenant.id,
+          userId: dueno.userId,
+          accion: "CREATE",
+          entidad: "Tenant",
+          entidadId: tenant.id,
+          detalle: { tipo: d.tipo, origen: "dueno", plan: plan?.nombre ?? null },
+        },
+      });
+      return tenant.id;
+    },
+    { timeout: 20_000, maxWait: 10_000 }
+  );
+
+  revalidatePath("/dueno", "layout");
+  return { ok: true, tenantId, nombreCentro: d.nombreCentro, adminNombre: d.adminNombre, email: d.adminEmail, clave };
 }

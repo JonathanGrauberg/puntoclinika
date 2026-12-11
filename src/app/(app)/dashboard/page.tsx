@@ -12,6 +12,7 @@ import {
 import { PageTitle } from "@/components/app-shell/page-title-context";
 import { ActionCard, type ActionCardProps } from "@/components/dashboard/action-card";
 import { DashboardDental } from "@/components/dashboard/dashboard-dental";
+import { PrimerosPasos } from "@/components/dashboard/primeros-pasos";
 import { requireSessionWithModules, obtenerMiProfesionalId } from "@/lib/session";
 import { withTenantContext } from "@/lib/tenant-context";
 import { permisosDe, type Permisos } from "@/lib/permissions";
@@ -181,6 +182,9 @@ export default async function DashboardPage() {
     <>
       <PageTitle title="Inicio" />
       <div className="flex flex-col gap-6">
+        {session.rol === "ADMIN" && (
+          <PrimerosPasos tenantId={session.tenantId} modulos={session.enabledModules} />
+        )}
         <section>
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">¿Qué querés hacer?</h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
