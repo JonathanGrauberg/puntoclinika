@@ -405,6 +405,7 @@ model HorarioAtencion {
   hasta         String // "HH:mm"
   consultorioId String?
   practicaIds   String[] @default([]) // vacío = todas
+  duracionMin   Int      @default(30) // cuánto dura cada consulta en este bloque
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   profesional Profesional  @relation(fields: [profesionalId], references: [id], onDelete: Cascade)

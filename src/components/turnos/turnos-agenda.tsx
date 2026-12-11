@@ -13,10 +13,6 @@ const aMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice
 
 const START_HOUR = 8;
 const END_HOUR = 20;
-const SLOT_MIN = 30;
-const SLOT_HEIGHT = 36;
-const SLOTS_PER_HOUR = 60 / SLOT_MIN;
-const TOTAL_SLOTS = (END_HOUR - START_HOUR) * SLOTS_PER_HOUR;
 
 interface TurnoConDatos {
   id: string;
@@ -64,6 +60,12 @@ export function TurnosAgenda({
   // Fuerza remount del modal en cada apertura para que nunca arrastre el
   // paciente/práctica seleccionados en la apertura anterior.
   const [modalKey, setModalKey] = useState(0);
+
+  // Cada casillero dura lo mismo que la consulta más corta del médico
+  // (ej. 10 min); sin horarios cargados quedan de 30 como siempre.
+  const SLOT_MIN = horarios.length > 0 ? Math.min(...horarios.map((h) => h.duracionMin)) : 30;
+  const SLOT_HEIGHT = SLOT_MIN <= 15 ? 26 : SLOT_MIN <= 20 ? 30 : 36;
+  const TOTAL_SLOTS = Math.ceil(((END_HOUR - START_HOUR) * 60) / SLOT_MIN);
 
   const dias = Array.from({ length: 6 }, (_, i) => addDays(weekStart, i));
   const slots = Array.from({ length: TOTAL_SLOTS }, (_, i) => {
@@ -224,7 +226,7 @@ export function TurnosAgenda({
                 style={{ height: SLOT_HEIGHT }}
                 className="flex items-start justify-end border-b border-border pr-2 text-[11px] text-muted-foreground"
               >
-                {i % 2 === 0 ? hora : ""}
+                {hora.endsWith(":00") || hora.endsWith(":30") ? hora : ""}
               </div>
             ))}
           </div>

@@ -17,7 +17,10 @@ interface Fila {
   hasta: string;
   consultorioId: string;
   practicaIds: string[];
+  duracionMin: number;
 }
+
+const DURACIONES = [5, 10, 15, 20, 30, 40, 45, 60];
 
 const DIAS = [
   { n: 1, corto: "Lun", largo: "Lunes" },
@@ -38,7 +41,7 @@ const nuevaKey = () => `f${++contador}`;
 function agrupar(bloques: HorarioBloque[]): Fila[] {
   const mapa = new Map<string, Fila>();
   for (const b of bloques) {
-    const k = `${b.desde}|${b.hasta}|${b.consultorioId ?? ""}|${[...b.practicaIds].sort().join(",")}`;
+    const k = `${b.desde}|${b.hasta}|${b.duracionMin}|${b.consultorioId ?? ""}|${[...b.practicaIds].sort().join(",")}`;
     const f = mapa.get(k);
     if (f) f.dias.push(b.diaSemana);
     else
@@ -49,6 +52,7 @@ function agrupar(bloques: HorarioBloque[]): Fila[] {
         hasta: b.hasta,
         consultorioId: b.consultorioId ?? "",
         practicaIds: b.practicaIds,
+        duracionMin: b.duracionMin,
       });
   }
   return [...mapa.values()];
@@ -76,7 +80,7 @@ export function HorariosEditor({
   function agregar() {
     setFilas((fs) => [
       ...fs,
-      { key: nuevaKey(), dias: [], desde: "09:00", hasta: "13:00", consultorioId: "", practicaIds: [] },
+      { key: nuevaKey(), dias: [], desde: "09:00", hasta: "13:00", consultorioId: "", practicaIds: [], duracionMin: 30 },
     ]);
   }
 
@@ -93,6 +97,7 @@ export function HorariosEditor({
         hasta: f.hasta,
         consultorioId: f.consultorioId || null,
         practicaIds: f.practicaIds,
+        duracionMin: f.duracionMin,
       }))
     );
     startTransition(async () => {
@@ -140,7 +145,7 @@ export function HorariosEditor({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
               Desde
               <input
@@ -158,6 +163,22 @@ export function HorariosEditor({
                 onChange={(e) => cambiar(f.key, { hasta: e.target.value })}
                 className={inputClass}
               />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold text-foreground">
+              Cada consulta dura
+              <select
+                value={f.duracionMin}
+                onChange={(e) => cambiar(f.key, { duracionMin: Number(e.target.value) })}
+                className={inputClass}
+              >
+                {(DURACIONES.includes(f.duracionMin) ? DURACIONES : [...DURACIONES, f.duracionMin].sort((a, b) => a - b)).map(
+                  (m) => (
+                    <option key={m} value={m}>
+                      {m} minutos
+                    </option>
+                  )
+                )}
+              </select>
             </label>
             {consultorios.length > 0 && (
               <label className="col-span-2 flex flex-col gap-1.5 text-sm font-semibold text-foreground sm:col-span-1">

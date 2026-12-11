@@ -38,6 +38,30 @@ async function assertPuedeGestionarTurno(session: ActiveSession, profesionalId: 
   }
 }
 
+/**
+ * Si el profesional tiene cargado un horario que cubre ese momento, la
+ * duración del turno es la de la consulta en ese horario (ej. 10 min);
+ * si no, la de la práctica.
+ */
+async function duracionEfectiva(
+  tx: TenantClient,
+  profesionalId: string,
+  fechaHora: Date,
+  duracionPractica: number
+) {
+  const diaSemana = new Date(`${toISODate(fechaHora)}T12:00:00Z`).getUTCDay();
+  const hhmm = fechaHora.toLocaleTimeString("en-GB", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const bloque = await tx.horarioAtencion.findFirst({
+    where: { profesionalId, diaSemana, desde: { lte: hhmm }, hasta: { gt: hhmm } },
+  });
+  return bloque?.duracionMin ?? duracionPractica;
+}
+
 async function hayOtroTurno(
   tx: TenantClient,
   params: { profesionalId: string; fechaHora: Date; duracionMin: number; excludeId?: string }
@@ -87,12 +111,13 @@ export async function crearTurno(formData: FormData): Promise<TurnoFormState | v
   try {
     await withTenantContext(session.tenantId, async (tx) => {
       const practica = await tx.practica.findUniqueOrThrow({ where: { id: data.practicaId } });
+      const duracionMin = await duracionEfectiva(tx, data.profesionalId, fechaHora, practica.duracionMin);
 
       if (
         await hayOtroTurno(tx, {
           profesionalId: data.profesionalId,
           fechaHora,
-          duracionMin: practica.duracionMin,
+          duracionMin,
         })
       ) {
         throw new Error("SUPERPOSICION");
@@ -107,7 +132,7 @@ export async function crearTurno(formData: FormData): Promise<TurnoFormState | v
           consultorioId: data.consultorioId || null,
           numeroAutorizacionOS: data.numeroAutorizacionOS || null,
           fechaHora,
-          duracionMin: practica.duracionMin,
+          duracionMin,
           notas: data.notas || null,
           origen: "secretaria",
         },
@@ -153,12 +178,13 @@ export async function actualizarTurno(id: string, formData: FormData): Promise<T
   try {
     await withTenantContext(session.tenantId, async (tx) => {
       const practica = await tx.practica.findUniqueOrThrow({ where: { id: data.practicaId } });
+      const duracionMin = await duracionEfectiva(tx, data.profesionalId, fechaHora, practica.duracionMin);
 
       if (
         await hayOtroTurno(tx, {
           profesionalId: data.profesionalId,
           fechaHora,
-          duracionMin: practica.duracionMin,
+          duracionMin,
           excludeId: id,
         })
       ) {
@@ -174,7 +200,7 @@ export async function actualizarTurno(id: string, formData: FormData): Promise<T
           consultorioId: data.consultorioId || null,
           numeroAutorizacionOS: data.numeroAutorizacionOS || null,
           fechaHora,
-          duracionMin: practica.duracionMin,
+          duracionMin,
           notas: data.notas || null,
         },
       });

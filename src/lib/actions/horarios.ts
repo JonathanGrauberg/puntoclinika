@@ -13,6 +13,7 @@ export interface HorarioBloque {
   hasta: string;
   consultorioId: string | null;
   practicaIds: string[];
+  duracionMin: number;
 }
 
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida");
@@ -24,6 +25,7 @@ const bloqueSchema = z
     hasta: hora,
     consultorioId: z.string().nullable(),
     practicaIds: z.array(z.string()).max(100),
+    duracionMin: z.number().int().min(5, "La consulta tiene que durar al menos 5 minutos.").max(240),
   })
   .refine((b) => b.desde < b.hasta, { message: "La hora de inicio tiene que ser antes que la de fin." });
 
@@ -42,6 +44,7 @@ export async function listarHorarios(profesionalId: string): Promise<HorarioBloq
     hasta: r.hasta,
     consultorioId: r.consultorioId,
     practicaIds: r.practicaIds,
+    duracionMin: r.duracionMin,
   }));
 }
 
@@ -99,6 +102,7 @@ export async function guardarHorarios(
           hasta: b.hasta,
           consultorioId: b.consultorioId,
           practicaIds: b.practicaIds,
+          duracionMin: b.duracionMin,
         })),
       });
     }
