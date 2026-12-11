@@ -7,6 +7,7 @@ import { requireSession, obtenerMiProfesionalId, type ActiveSession } from "@/li
 import { withTenantContext, type TenantClient } from "@/lib/tenant-context";
 import { audit } from "@/lib/audit";
 import { permisosDe, PermisoDenegadoError } from "@/lib/permissions";
+import { bloqueQueCubre } from "@/lib/horarios-util";
 import { combinarFechaHoraArgentina, inicioDiaArgentina, hoyArgentina, addDays, toISODate } from "@/lib/date-utils";
 
 const turnoSchema = z.object({
@@ -62,6 +63,19 @@ async function duracionEfectiva(
   return bloque?.duracionMin ?? duracionPractica;
 }
 
+/** Si el profesional tiene horarios cargados, el turno tiene que caer dentro de uno. */
+async function atiendeEnEseHorario(tx: TenantClient, profesionalId: string, fechaHora: Date) {
+  const horarios = await tx.horarioAtencion.findMany({ where: { profesionalId } });
+  if (horarios.length === 0) return true;
+  const hhmm = fechaHora.toLocaleTimeString("en-GB", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return !!bloqueQueCubre(horarios, toISODate(fechaHora), hhmm);
+}
+
 async function hayOtroTurno(
   tx: TenantClient,
   params: { profesionalId: string; fechaHora: Date; duracionMin: number; excludeId?: string }
@@ -112,6 +126,9 @@ export async function crearTurno(formData: FormData): Promise<TurnoFormState | v
     await withTenantContext(session.tenantId, async (tx) => {
       const practica = await tx.practica.findUniqueOrThrow({ where: { id: data.practicaId } });
       const duracionMin = await duracionEfectiva(tx, data.profesionalId, fechaHora, practica.duracionMin);
+      if (!(await atiendeEnEseHorario(tx, data.profesionalId, fechaHora))) {
+        throw new Error("FUERA_HORARIO");
+      }
 
       if (
         await hayOtroTurno(tx, {
@@ -146,6 +163,9 @@ export async function crearTurno(formData: FormData): Promise<TurnoFormState | v
       });
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "FUERA_HORARIO") {
+      return { error: "El profesional no atiende en ese día y horario." };
+    }
     if (error instanceof Error && error.message === "SUPERPOSICION") {
       return { error: "El profesional ya tiene otro turno en ese horario." };
     }
@@ -179,6 +199,12 @@ export async function actualizarTurno(id: string, formData: FormData): Promise<T
     await withTenantContext(session.tenantId, async (tx) => {
       const practica = await tx.practica.findUniqueOrThrow({ where: { id: data.practicaId } });
       const duracionMin = await duracionEfectiva(tx, data.profesionalId, fechaHora, practica.duracionMin);
+      const previo = await tx.turno.findUniqueOrThrow({ where: { id } });
+      const cambioHorario =
+        previo.fechaHora.getTime() !== fechaHora.getTime() || previo.profesionalId !== data.profesionalId;
+      if (cambioHorario && !(await atiendeEnEseHorario(tx, data.profesionalId, fechaHora))) {
+        throw new Error("FUERA_HORARIO");
+      }
 
       if (
         await hayOtroTurno(tx, {
@@ -213,6 +239,9 @@ export async function actualizarTurno(id: string, formData: FormData): Promise<T
       });
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "FUERA_HORARIO") {
+      return { error: "El profesional no atiende en ese día y horario." };
+    }
     if (error instanceof Error && error.message === "SUPERPOSICION") {
       return { error: "El profesional ya tiene otro turno en ese horario." };
     }

@@ -53,7 +53,6 @@ export function TurnosAgenda({
     fecha: Date;
     hora: string;
     consultorioId?: string;
-    fuera?: boolean;
   } | null>(null);
   const [consultorioFiltro, setConsultorioFiltro] = useState("");
   const [modalTurno, setModalTurno] = useState<TurnoExistente | null>(null);
@@ -77,14 +76,14 @@ export function TurnosAgenda({
   const hayHorarios = horarios.length > 0;
   const consultorioNombre = (id: string | null) => consultorios.find((c) => c.id === id)?.nombre ?? null;
 
-  function bloqueEn(diaIdx: number, hora: string) {
+  function bloqueEn(diaIdx: number, hora: string, ignorarFiltro = false) {
     const m = aMin(hora);
     return horarios.find(
       (h) =>
         h.diaSemana === diaIdx + 1 &&
         aMin(h.desde) <= m &&
         m < aMin(h.hasta) &&
-        (!consultorioFiltro || h.consultorioId === consultorioFiltro)
+        (ignorarFiltro || !consultorioFiltro || h.consultorioId === consultorioFiltro)
     );
   }
 
@@ -98,14 +97,21 @@ export function TurnosAgenda({
   }
 
   function openCreate(dia: Date, hora: string, diaIdx?: number) {
-    const bloque = diaIdx === undefined || !hayHorarios ? undefined : bloqueEn(diaIdx, hora);
+    const bloque = diaIdx === undefined || !hayHorarios ? undefined : bloqueEn(diaIdx, hora, true);
     setModalTurno(null);
     setModalSlot({
       fecha: dia,
       hora,
       consultorioId: bloque?.consultorioId ?? undefined,
-      fuera: hayHorarios && diaIdx !== undefined && !bloque,
     });
+    setModalKey((k) => k + 1);
+    setModalOpen(true);
+  }
+
+  // Botón "Nuevo turno": sin casillero elegido, el modal propone el próximo lugar libre.
+  function openCreateProximo() {
+    setModalTurno(null);
+    setModalSlot(null);
     setModalKey((k) => k + 1);
     setModalOpen(true);
   }
@@ -164,7 +170,7 @@ export function TurnosAgenda({
 
         {puedeGestionar && (
           <button
-            onClick={() => openCreate(dias[0], "08:00")}
+            onClick={openCreateProximo}
             className="flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
           >
             <Plus className="h-4 w-4" />
@@ -253,7 +259,8 @@ export function TurnosAgenda({
                     {etiqueta}
                   </span>
                 ) : null;
-                return puedeGestionar ? (
+                const sePuedeReservar = !hayHorarios || !!bloqueEn(diaIdx, hora, true);
+                return puedeGestionar && sePuedeReservar ? (
                   <button
                     key={hora}
                     type="button"
@@ -335,6 +342,7 @@ export function TurnosAgenda({
         pacientes={pacientes}
         practicas={practicas}
         consultorios={consultorios}
+        horarios={horarios}
       />
     </div>
   );
