@@ -152,6 +152,7 @@ export async function crearTurno(formData: FormData): Promise<TurnoFormState | v
           duracionMin,
           notas: data.notas || null,
           origen: "secretaria",
+          creadoPorId: session.userId,
         },
       });
       await audit(tx, {
@@ -260,7 +261,7 @@ export async function cancelarTurno(id: string): Promise<void> {
   await assertPuedeGestionarTurno(session, turno.profesionalId);
 
   await withTenantContext(session.tenantId, async (tx) => {
-    await tx.turno.update({ where: { id }, data: { estado: "CANCELADO" } });
+    await tx.turno.update({ where: { id }, data: { estado: "CANCELADO", canceladoEn: new Date() } });
     await audit(tx, {
       tenantId: session.tenantId,
       userId: session.userId,
@@ -347,7 +348,19 @@ async function cambiarEstadoTurno(turnoId: string, estado: EstadoTurno) {
   await assertPuedeGestionarTurno(session, turno.profesionalId);
 
   await withTenantContext(session.tenantId, async (tx) => {
-    await tx.turno.update({ where: { id: turnoId }, data: { estado } });
+    // Registro de tiempos: la hora real de cada paso. La llegada y el inicio
+    // se guardan una sola vez (la primera), por si se vuelve a marcar.
+    const ahora = new Date();
+    await tx.turno.update({
+      where: { id: turnoId },
+      data: {
+        estado,
+        ...(estado === "EN_ESPERA" && !turno.llegadaEn ? { llegadaEn: ahora } : {}),
+        ...(estado === "EN_ATENCION" ? { inicioAtencionEn: turno.inicioAtencionEn ?? ahora } : {}),
+        ...(estado === "ATENDIDO" ? { finAtencionEn: ahora } : {}),
+        ...(estado === "AUSENTE" ? { ausenteEn: ahora } : {}),
+      },
+    });
     await audit(tx, {
       tenantId: session.tenantId,
       userId: session.userId,

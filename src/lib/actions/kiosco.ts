@@ -66,7 +66,7 @@ export async function registrarLlegadaKiosco(
 
     const yaEstabaEnEspera = turno.estado === "EN_ESPERA";
     if (!yaEstabaEnEspera) {
-      await tx.turno.update({ where: { id: turno.id }, data: { estado: "EN_ESPERA" } });
+      await tx.turno.update({ where: { id: turno.id }, data: { estado: "EN_ESPERA", llegadaEn: turno.llegadaEn ?? new Date() } });
       await audit(tx, {
         tenantId: tenant.id,
         userId: null,

@@ -443,6 +443,14 @@ model Turno {
   numeroAutorizacionOS String?
   esDemo               Boolean     @default(false)
   createdAt            DateTime    @default(now())
+  // Registro de tiempos (para auditoría): cuándo pasó cada cosa realmente.
+  // Espera = inicioAtencionEn - llegadaEn; duración real = finAtencionEn - inicioAtencionEn.
+  creadoPorId          String? // quién dio el turno (null = kiosco / portal)
+  llegadaEn            DateTime? // primera vez que quedó en sala de espera
+  inicioAtencionEn     DateTime? // cuando el médico lo llamó
+  finAtencionEn        DateTime? // cuando se cerró la consulta
+  canceladoEn          DateTime?
+  ausenteEn            DateTime?
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   paciente    Paciente     @relation(fields: [pacienteId], references: [id])
