@@ -93,6 +93,57 @@ export async function actualizarCamposSugeridos(id: string, raw: string): Promis
   revalidatePath("/configuracion/practicas");
 }
 
+const preparacionSchema = z.object({
+  preparacion: z.string().trim().max(2000, "La preparación es demasiado larga (máximo 2000 caracteres)"),
+  otrosNombres: z.string().trim().max(500),
+  requierePedidoMedico: z.boolean(),
+});
+
+export async function guardarPreparacion(id: string, formData: FormData): Promise<PracticaFormState> {
+  const session = await requireSession();
+  if (!permisosDe(session.rol).gestionarConfiguracion) {
+    return { error: "No tenés permiso para hacer esto." };
+  }
+  const parsed = preparacionSchema.safeParse({
+    preparacion: formData.get("preparacion") ?? "",
+    otrosNombres: formData.get("otrosNombres") ?? "",
+    requierePedidoMedico: formData.get("requierePedidoMedico") === "on",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  await withTenantContext(session.tenantId, async (tx) => {
+    await tx.practica.update({
+      where: { id },
+      data: {
+        preparacion: parsed.data.preparacion || null,
+        otrosNombres: parseCamposSugeridos(parsed.data.otrosNombres),
+        requierePedidoMedico: parsed.data.requierePedidoMedico,
+      },
+    });
+    await audit(tx, {
+      tenantId: session.tenantId,
+      userId: session.userId,
+      accion: "UPDATE",
+      entidad: "Practica",
+      entidadId: id,
+      detalle: { campo: "preparacion" },
+    });
+  });
+
+  revalidatePath("/configuracion/practicas");
+  revalidatePath(`/configuracion/practicas/${id}`);
+  return {};
+}
+
+export async function obtenerPractica(id: string) {
+  const session = await requireSession();
+  return withTenantContext(session.tenantId, (tx) =>
+    tx.practica.findFirst({ where: { id, tenantId: session.tenantId } })
+  );
+}
+
 export async function listarPracticas(soloActivas = false) {
   const session = await requireSession();
   return withTenantContext(session.tenantId, (tx) =>

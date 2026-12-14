@@ -370,6 +370,11 @@ model Practica {
   // biparietal") para precargar filas vacías al abrir un informe nuevo —
   // el médico las completa o las saca, no son obligatorias ni validadas.
   camposSugeridosInforme String[] @default([])
+  // Lo que se le explica al paciente (ayuno, agua, etc.) y cómo suele
+  // pedir el estudio ("ecografía de panza"). Lo usa secretaría y el asistente.
+  preparacion            String?
+  otrosNombres           String[] @default([])
+  requierePedidoMedico   Boolean  @default(true)
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   turnos       Turno[]

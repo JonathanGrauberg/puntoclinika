@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/app-shell/page-title-context";
 import { requireSessionWithModules } from "@/lib/session";
@@ -29,6 +30,7 @@ export default async function PracticasPage() {
           <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-semibold">Nombre</th>
+              <th className="px-4 py-3 font-semibold">Preparación del paciente</th>
               <th className="px-4 py-3 font-semibold">Duración</th>
               <th className="px-4 py-3 font-semibold">Precio particular</th>
               <th className="px-4 py-3 font-semibold">Mediciones sugeridas (informe)</th>
@@ -38,7 +40,7 @@ export default async function PracticasPage() {
           <tbody>
             {practicas.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                   Todavía no hay prácticas cargadas.
                 </td>
               </tr>
@@ -46,6 +48,18 @@ export default async function PracticasPage() {
             {practicas.map((p) => (
               <tr key={p.id} className={`border-b border-border last:border-0 ${!p.activo ? "opacity-50" : ""}`}>
                 <td className="px-4 py-3 text-foreground">{p.nombre}</td>
+                <td className="px-4 py-3">
+                  <Link
+                    href={`/configuracion/practicas/${p.id}`}
+                    className={`inline-flex h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-semibold ${
+                      p.preparacion
+                        ? "border border-border text-foreground hover:bg-muted"
+                        : "bg-primary text-primary-foreground hover:opacity-90"
+                    }`}
+                  >
+                    {p.preparacion ? "Ver / editar" : "Cargar"}
+                  </Link>
+                </td>
                 <td className="px-4 py-3 text-muted-foreground">{p.duracionMin} min</td>
                 <td className="px-4 py-3 text-muted-foreground">
                   {currency.format(Number(p.precioParticular))}
